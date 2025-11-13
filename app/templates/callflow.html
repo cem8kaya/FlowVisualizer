@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+
+{% block title %}Callflow Visualization - Telecom Callflow Visualizer{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-3">
+    <div class="row">
+        <!-- Sidebar -->
+        <div class="col-md-3">
+            <div class="card sticky-top" style="top: 20px;">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="fas fa-info-circle"></i> Session Info</h5>
+                </div>
+                <div class="card-body">
+                    <div id="sessionInfo">
+                        <div class="text-center">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="mt-2">Loading session data...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filters -->
+                <div class="card-header bg-secondary text-white">
+                    <h6 class="mb-0"><i class="fas fa-filter"></i> Filters</h6>
+                </div>
+                <div class="card-body">
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input protocol-filter" type="checkbox" id="filterSIP" value="SIP" checked>
+                        <label class="form-check-label" for="filterSIP">
+                            <span class="badge bg-primary">SIP</span>
+                        </label>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input protocol-filter" type="checkbox" id="filterRTP" value="RTP" checked>
+                        <label class="form-check-label" for="filterRTP">
+                            <span class="badge bg-success">RTP</span>
+                        </label>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input protocol-filter" type="checkbox" id="filterGTP" value="GTP" checked>
+                        <label class="form-check-label" for="filterGTP">
+                            <span class="badge bg-info">GTP</span>
+                        </label>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input protocol-filter" type="checkbox" id="filterDIAMETER" value="DIAMETER" checked>
+                        <label class="form-check-label" for="filterDIAMETER">
+                            <span class="badge bg-warning">DIAMETER</span>
+                        </label>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input protocol-filter" type="checkbox" id="filterHTTP2" value="HTTP2" checked>
+                        <label class="form-check-label" for="filterHTTP2">
+                            <span class="badge bg-danger">HTTP/2</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Sessions List -->
+                <div class="card-header bg-secondary text-white">
+                    <h6 class="mb-0"><i class="fas fa-list"></i> Sessions</h6>
+                </div>
+                <div class="card-body">
+                    <div id="sessionsList" style="max-height: 300px; overflow-y: auto;">
+                        Loading...
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Visualization Area -->
+        <div class="col-md-9">
+            <div class="card">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-project-diagram"></i> Callflow Diagram</h5>
+                    <div>
+                        <button class="btn btn-sm btn-light" onclick="resetZoom()">
+                            <i class="fas fa-search-minus"></i> Reset Zoom
+                        </button>
+                        <a href="/" class="btn btn-sm btn-light">
+                            <i class="fas fa-upload"></i> New Upload
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div id="callflowVisualization" style="width: 100%; min-height: 600px; background: #f8f9fa;">
+                        <!-- D3.js visualization will be rendered here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Packet Details Panel -->
+            <div class="card mt-3" id="packetDetailsCard" style="display: none;">
+                <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0"><i class="fas fa-info-circle"></i> Packet Details</h6>
+                    <button class="btn btn-sm btn-light" onclick="closePacketDetails()">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div id="packetDetails">
+                        <!-- Packet details will be shown here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/visualizer.js') }}"></script>
+<script>
+const sessionId = "{{ session_id }}";
+let callflowData = null;
+
+// Load callflow data on page load
+window.addEventListener('load', async function() {
+    try {
+        const response = await fetch(`/result/${sessionId}`);
+        if (!response.ok) {
+            throw new Error('Failed to load callflow data');
+        }
+
+        callflowData = await response.json();
+        displaySessionInfo(callflowData);
+        displaySessionsList(callflowData);
+        renderCallflow(callflowData);
+
+    } catch (error) {
+        console.error('Error loading callflow:', error);
+        document.getElementById('sessionInfo').innerHTML = `
+            <div class="alert alert-danger">
+                <i class="fas fa-exclamation-triangle"></i> Error loading data: ${error.message}
+            </div>
+        `;
+    }
+});
+
+function displaySessionInfo(data) {
+    const summary = data.summary || {};
+    const sessions = summary.sessions || {};
+
+    let html = `
+        <div class="mb-3">
+            <strong>Total Packets:</strong><br>
+            <span class="fs-4 text-primary">${summary.total_packets || 0}</span>
+        </div>
+    `;
+
+    if (Object.keys(sessions).length > 0) {
+        html += '<strong>Sessions by Protocol:</strong><ul class="list-unstyled mt-2">';
+        for (const [protocol, count] of Object.entries(sessions)) {
+            html += `<li><span class="badge bg-secondary">${protocol}</span> ${count}</li>`;
+        }
+        html += '</ul>';
+    }
+
+    document.getElementById('sessionInfo').innerHTML = html;
+}
+
+function displaySessionsList(data) {
+    const sessions = data.sessions || [];
+    let html = '';
+
+    if (sessions.length === 0) {
+        html = '<p class="text-muted">No sessions found</p>';
+    } else {
+        sessions.forEach((session, index) => {
+            const duration = session.duration ? session.duration.toFixed(2) : '0';
+            html += `
+                <div class="session-item mb-2 p-2 border rounded">
+                    <div class="d-flex justify-content-between">
+                        <span class="badge bg-${getProtocolColor(session.protocol)}">${session.protocol}</span>
+                        <small>${session.packet_count} pkts</small>
+                    </div>
+                    <small class="text-muted d-block mt-1">Duration: ${duration}s</small>
+                </div>
+            `;
+        });
+    }
+
+    document.getElementById('sessionsList').innerHTML = html;
+}
+
+function getProtocolColor(protocol) {
+    const colors = {
+        'SIP': 'primary',
+        'RTP': 'success',
+        'GTP': 'info',
+        'DIAMETER': 'warning',
+        'HTTP2': 'danger'
+    };
+    return colors[protocol] || 'secondary';
+}
+
+// Protocol filter handling
+document.querySelectorAll('.protocol-filter').forEach(filter => {
+    filter.addEventListener('change', function() {
+        if (callflowData) {
+            renderCallflow(callflowData);
+        }
+    });
+});
+
+function getActiveFilters() {
+    const filters = [];
+    document.querySelectorAll('.protocol-filter:checked').forEach(filter => {
+        filters.push(filter.value);
+    });
+    return filters;
+}
+
+function closePacketDetails() {
+    document.getElementById('packetDetailsCard').style.display = 'none';
+}
+
+function showPacketDetails(flow) {
+    const card = document.getElementById('packetDetailsCard');
+    const detailsDiv = document.getElementById('packetDetails');
+
+    let html = `
+        <div class="row">
+            <div class="col-md-6">
+                <p><strong>Packet Number:</strong> ${flow.packet_num}</p>
+                <p><strong>Protocol:</strong> <span class="badge bg-${getProtocolColor(flow.type)}">${flow.type}</span></p>
+                <p><strong>Timestamp:</strong> ${new Date(flow.timestamp * 1000).toISOString()}</p>
+            </div>
+            <div class="col-md-6">
+                <p><strong>Source:</strong> ${flow.source}</p>
+                <p><strong>Destination:</strong> ${flow.destination}</p>
+                <p><strong>Message:</strong> ${flow.message}</p>
+            </div>
+        </div>
+        <hr>
+        <h6>Protocol Details:</h6>
+        <pre class="bg-light p-3 rounded">${JSON.stringify(flow.details, null, 2)}</pre>
+    `;
+
+    detailsDiv.innerHTML = html;
+    card.style.display = 'block';
+
+    // Scroll to details
+    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+</script>
+{% endblock %}

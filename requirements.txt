@@ -1,0 +1,24 @@
+# Core Flask Framework
+Flask==3.0.0
+Flask-CORS==4.0.0
+
+# Packet Analysis
+pyshark==0.6
+
+# Data Processing
+pandas==2.1.4
+numpy==1.26.2
+
+# Asynchronous Processing
+celery==5.3.4
+redis==5.0.1
+
+# Database (Optional)
+SQLAlchemy==2.0.23
+
+# Utilities
+python-dateutil==2.8.2
+werkzeug==3.0.1
+
+# For production deployment
+gunicorn==21.2.0

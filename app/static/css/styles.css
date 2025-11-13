@@ -1,0 +1,191 @@
+/* Custom styles for Telecom Callflow Visualizer */
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: #f5f5f5;
+}
+
+/* Navigation */
+.navbar-brand {
+    font-weight: bold;
+    font-size: 1.3rem;
+}
+
+/* Cards */
+.card {
+    border: none;
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+}
+
+/* Upload area */
+.card-body.p-5 {
+    background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
+}
+
+/* Progress bar */
+#progressContainer {
+    animation: fadeIn 0.3s ease-in;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+/* Session item */
+.session-item {
+    background: #f8f9fa;
+    transition: all 0.2s ease;
+    cursor: pointer;
+}
+
+.session-item:hover {
+    background: #e9ecef;
+    transform: translateX(3px);
+}
+
+/* Visualization container */
+#callflowVisualization {
+    overflow: auto;
+    border: 1px solid #dee2e6;
+}
+
+/* SVG elements */
+.flow-line {
+    transition: stroke-width 0.2s ease;
+}
+
+.participant-box {
+    transition: fill 0.2s ease;
+}
+
+.participant-box:hover {
+    fill: #0056b3;
+}
+
+/* Packet details */
+#packetDetailsCard {
+    animation: slideUp 0.3s ease;
+}
+
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Protocol badges */
+.badge {
+    font-size: 0.85em;
+    padding: 0.35em 0.65em;
+}
+
+/* Sticky sidebar */
+.sticky-top {
+    z-index: 1020;
+}
+
+/* Form controls */
+.form-control-lg {
+    border-radius: 0.5rem;
+}
+
+.form-check-input:checked {
+    background-color: #0d6efd;
+    border-color: #0d6efd;
+}
+
+/* Buttons */
+.btn {
+    transition: all 0.2s ease;
+}
+
+.btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 0.25rem 0.5rem rgba(0, 0, 0, 0.1);
+}
+
+/* Info cards on home page */
+.card.h-100 {
+    transition: all 0.3s ease;
+}
+
+.card.h-100:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+}
+
+/* Pre code blocks */
+pre {
+    max-height: 400px;
+    overflow: auto;
+    font-size: 0.875rem;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: #f1f1f1;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #888;
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #555;
+}
+
+/* Loading spinner */
+.spinner-border {
+    width: 3rem;
+    height: 3rem;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .navbar-brand {
+        font-size: 1rem;
+    }
+
+    .card-body.p-5 {
+        padding: 2rem !important;
+    }
+
+    #callflowVisualization {
+        min-height: 400px;
+    }
+}
+
+/* Alert animations */
+.alert {
+    animation: slideDown 0.3s ease;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Protocol color coding */
+.protocol-SIP { color: #0d6efd; }
+.protocol-RTP { color: #198754; }
+.protocol-GTP { color: #0dcaf0; }
+.protocol-DIAMETER { color: #ffc107; }
+.protocol-HTTP2 { color: #dc3545; }
