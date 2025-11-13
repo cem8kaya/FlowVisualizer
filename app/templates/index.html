@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+
+{% block title %}Upload PCAP - Telecom Callflow Visualizer{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <!-- Header -->
+            <div class="text-center mb-5">
+                <h1 class="display-4">
+                    <i class="fas fa-upload text-primary"></i>
+                    Telecom Callflow Visualizer
+                </h1>
+                <p class="lead">Upload a PCAP file to visualize VoLTE, 3GPP, and other telecom protocol flows</p>
+            </div>
+
+            <!-- Upload Card -->
+            <div class="card shadow-lg">
+                <div class="card-body p-5">
+                    <h3 class="card-title mb-4">
+                        <i class="fas fa-file-upload"></i> Upload PCAP File
+                    </h3>
+
+                    <!-- Upload Form -->
+                    <form id="uploadForm" enctype="multipart/form-data">
+                        <div class="mb-4">
+                            <label for="pcapFile" class="form-label">Select PCAP File</label>
+                            <input type="file" class="form-control form-control-lg" id="pcapFile"
+                                   accept=".pcap,.pcapng,.cap" required>
+                            <div class="form-text">
+                                Supported formats: .pcap, .pcapng, .cap (Max: 500MB)
+                            </div>
+                        </div>
+
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary btn-lg" id="uploadBtn">
+                                <i class="fas fa-cloud-upload-alt"></i> Upload and Analyze
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Progress -->
+                    <div id="progressContainer" class="mt-4" style="display: none;">
+                        <div class="progress" style="height: 30px;">
+                            <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated"
+                                 role="progressbar" style="width: 0%">
+                                <span id="progressText">Uploading...</span>
+                            </div>
+                        </div>
+                        <div id="statusText" class="text-center mt-3">
+                            <i class="fas fa-spinner fa-spin"></i> Processing...
+                        </div>
+                    </div>
+
+                    <!-- Alert Container -->
+                    <div id="alertContainer" class="mt-4"></div>
+                </div>
+            </div>
+
+            <!-- Info Cards -->
+            <div class="row mt-5">
+                <div class="col-md-4 mb-3">
+                    <div class="card h-100">
+                        <div class="card-body text-center">
+                            <i class="fas fa-phone fa-3x text-primary mb-3"></i>
+                            <h5 class="card-title">VoLTE Calls</h5>
+                            <p class="card-text">Analyze SIP signaling and RTP media flows</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <div class="card h-100">
+                        <div class="card-body text-center">
+                            <i class="fas fa-exchange-alt fa-3x text-success mb-3"></i>
+                            <h5 class="card-title">Data Sessions</h5>
+                            <p class="card-text">Visualize GTP bearer management</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <div class="card h-100">
+                        <div class="card-body text-center">
+                            <i class="fas fa-shield-alt fa-3x text-warning mb-3"></i>
+                            <h5 class="card-title">AAA Signaling</h5>
+                            <p class="card-text">Track DIAMETER authentication flows</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('uploadForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+
+    const fileInput = document.getElementById('pcapFile');
+    const file = fileInput.files[0];
+
+    if (!file) {
+        showAlert('Please select a file', 'danger');
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    // Show progress
+    document.getElementById('progressContainer').style.display = 'block';
+    document.getElementById('uploadBtn').disabled = true;
+    document.getElementById('alertContainer').innerHTML = '';
+
+    try {
+        // Upload file
+        const uploadResponse = await fetch('/upload', {
+            method: 'POST',
+            body: formData
+        });
+
+        const uploadData = await uploadResponse.json();
+
+        if (!uploadResponse.ok) {
+            throw new Error(uploadData.error || 'Upload failed');
+        }
+
+        const sessionId = uploadData.session_id;
+        updateProgress(50, 'Processing packets...');
+
+        // Poll for completion
+        const result = await pollStatus(sessionId);
+
+        // Redirect to callflow view
+        window.location.href = `/callflow/${sessionId}`;
+
+    } catch (error) {
+        console.error('Error:', error);
+        showAlert('Error: ' + error.message, 'danger');
+        document.getElementById('uploadBtn').disabled = false;
+        document.getElementById('progressContainer').style.display = 'none';
+    }
+});
+
+async function pollStatus(sessionId) {
+    const maxAttempts = 60; // 60 attempts = 5 minutes max
+    let attempts = 0;
+
+    while (attempts < maxAttempts) {
+        const response = await fetch(`/status/${sessionId}`);
+        const data = await response.json();
+
+        if (data.status === 'completed') {
+            updateProgress(100, 'Complete!');
+            return data;
+        } else if (data.status === 'error') {
+            throw new Error(data.error || 'Processing failed');
+        }
+
+        // Update progress
+        const progress = 50 + (attempts / maxAttempts) * 50;
+        updateProgress(progress, 'Analyzing protocols...');
+
+        await new Promise(resolve => setTimeout(resolve, 5000)); // Wait 5 seconds
+        attempts++;
+    }
+
+    throw new Error('Processing timeout');
+}
+
+function updateProgress(percent, text) {
+    const progressBar = document.getElementById('progressBar');
+    const progressText = document.getElementById('progressText');
+    const statusText = document.getElementById('statusText');
+
+    progressBar.style.width = percent + '%';
+    progressText.textContent = Math.round(percent) + '%';
+    statusText.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ' + text;
+}
+
+function showAlert(message, type) {
+    const alertContainer = document.getElementById('alertContainer');
+    alertContainer.innerHTML = `
+        <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+}
+</script>
+{% endblock %}
